@@ -89,6 +89,7 @@ https://doh.cmliussss.hidns.co/ip-info?ip=8.8.8.8&token=CMLiussss
 | TOKEN | `dns-query` |❌| 设置请求DoH服务路径（默认：`/dns-query`） |
 | URL | `https://www.baidu.com/` |❌| 主页伪装（设为`nginx`则伪装为nginx默认页面） |
 | URL302 | `https://t.me/CMLiussss` |❌| 主页302跳转（与`URL`变量同时存在时优先执行`URL302`）|
+| HTML_URL | `https://raw.githubusercontent.com/xxx/custom-pages/main/v2/200.html` |❌| 自定义首页（开启后除DoH等指定路径外，其余请求均返回该页面内容；内置5分钟缓存） |
 
 > [!TIP]
 > 1. 使用 `dns.google` 或 `cloudflare-dns.com` 作为DoH上游时，**解析速度最佳**！

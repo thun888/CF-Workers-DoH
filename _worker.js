@@ -231,6 +231,12 @@ export default {
       }
     }
 
+    // Custom page: after setting the HTML_URL variable, all requests except DoH and other specified paths above will return this page content
+    const htmlUrl = env.HTML_URL ? String(env.HTML_URL).trim() : '';
+    if (htmlUrl) {
+      return await customPage(htmlUrl);
+    }
+
     if (env.URL302) return Response.redirect(env.URL302, 302);
     else if (env.URL) {
       if (env.URL.toString().toLowerCase() == 'nginx') {
@@ -1595,6 +1601,49 @@ async function HTML() {
   return new Response(html, {
     headers: { "content-type": "text/html;charset=UTF-8" }
   });
+}
+
+// ===== Custom page (HTML_URL variable) support =====
+let htmlCacheContent = null; // cached page text
+let htmlCacheType = '';      // upstream response content-type
+let htmlCacheTimestamp = 0;  // last successful fetch time
+const htmlCacheDuration = 5 * 60 * 1000; // cache TTL: 5 minutes, avoids hitting upstream on every request
+
+// Fetch and return the custom page given by env.HTML_URL (in-memory cached;
+// falls back to a stale copy when a refetch fails)
+async function customPage(url) {
+  const now = Date.now();
+  if (htmlCacheContent !== null && now - htmlCacheTimestamp < htmlCacheDuration) {
+    return htmlResponse(url);
+  }
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    htmlCacheContent = await response.text();
+    htmlCacheType = response.headers.get('content-type') || '';
+    htmlCacheTimestamp = now;
+  } catch (err) {
+    // no stale copy available yet -> report failure as JSON, same style as other errors here
+    if (htmlCacheContent === null) {
+      return new Response(JSON.stringify({
+        status: "error",
+        message: `Custom page fetch failed: ${err.message}`,
+        url: url,
+      }, null, 2), {
+        headers: { "content-type": "application/json; charset=UTF-8" },
+        status: 502,
+      });
+    }
+  }
+  return htmlResponse(url);
+}
+
+// Build the response: GitHub raw serves .html files as text/plain;
+// force-correct it to text/html so browsers render the page instead of showing source.
+function htmlResponse(url) {
+  const isHtml = /\.html?(?:[?#].*)?$/i.test(url);
+  const type = isHtml ? 'text/html; charset=UTF-8' : (htmlCacheType || 'application/octet-stream');
+  return new Response(htmlCacheContent, { headers: { 'content-type': type } });
 }
 
 async function 代理URL(代理网址, 目标网址) {
